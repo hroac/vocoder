@@ -1,0 +1,56 @@
+use serde::Deserialize;
+use std::error::Error;
+use mini_gnn::Gnn;
+
+#[derive(Debug, Deserialize)]
+pub struct ExploreCam {
+    pub name: String,
+    pub active: bool,
+    pub stream_url: String,
+}
+
+pub async fn fetch_nature_cams(api_endpoint: &str) -> Result<Vec<ExploreCam>, Box<dyn Error>> {
+    let client = reqwest::Client::new();
+
+    let response = client
+        .get(api_endpoint)
+        // .bearer_auth(token) // To be implemented when auth strategy is defined
+        .send()
+        .await?;
+
+    if !response.status().is_success() {
+        return Err(format!("Failed to fetch cams: HTTP {}", response.status()).into());
+    }
+
+    let cams = response.json::<Vec<ExploreCam>>().await?;
+    Ok(cams)
+}
+
+#[tokio::main]
+async fn main() {
+    println!("Starting mini GNN runtime...");
+
+    let mut gnn = Gnn::new();
+    let api_endpoint = "https://api.explore.org/api/v1/cams/";
+
+    println!("Fetching cams from explore.org...");
+    match fetch_nature_cams(api_endpoint).await {
+        Ok(cams) => {
+            println!("Fetched {} cams", cams.len());
+            for cam in cams.iter().take(3) {
+                println!("- {} (Active: {})", cam.name, cam.active);
+            }
+        }
+        Err(e) => {
+            eprintln!("Failed to fetch cams: {}", e);
+        }
+    }
+
+    // Create some fake media buffer data to ingest
+    let dummy_media_buffer: Vec<u8> = (0..64).map(|x| (x * 4) as u8).collect();
+
+    println!("Ingesting dummy sensory data...");
+    gnn.ingest(&dummy_media_buffer);
+
+    println!("SNN network has grown to {} neurons", gnn.global_hub.neurons.len());
+}
